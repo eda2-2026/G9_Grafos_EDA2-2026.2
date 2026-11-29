@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grafolândia</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-skin="rosa">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-10-9.2C.3 8.4 2.2 4 6.3 4c2.3 0 3.9 1.3 5.7 3.3C13.8 5.3 15.4 4 17.7 4 21.8 4 23.7 8.4 22 11.8 19.5 16.4 12 21 12 21z"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z"/></symbol>
+  <symbol id="i-bow" viewBox="0 0 24 24"><path d="M12 12C8.5 6.5 2 6 2 12s6.5 5.5 10 0zM12 12c3.5-5.5 10-6 10 0s-6.5 5.5-10 0z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+</svg>
+
+<header class="top">
+  <div class="brand">
+    <svg class="logo" aria-hidden="true"><use href="#i-bow"/></svg>
+    <div>
+      <h1>Grafolândia</h1>
+      <p>Ajude a Mimi a entregar cartinhas pela cidade e treine grafos para a prova.</p>
+    </div>
+  </div>
+  <div class="hud">
+    <div class="pillbox" id="hearts" aria-label="Vidas"></div>
+    <div class="pillbox" aria-label="Estrelas"><svg class="ic star"><use href="#i-star"/></svg><span id="stars">0</span></div>
+    <button class="btn" id="btnSkin" type="button">Modo lilás</button>
+  </div>
+</header>
+
+<nav class="modes" aria-label="Modos de jogo">
+  <button type="button" data-mode="bfs"><b>BFS</b><small>visita por vizinhança</small></button>
+  <button type="button" data-mode="dfs"><b>DFS</b><small>com backtrack</small></button>
+  <button type="button" data-mode="scc"><b>Fortemente conexos</b><small>bairros da amizade</small></button>
+</nav>
+
+<main class="play">
+  <section class="mapcard">
+    <div class="bar">
+      <div class="levels" role="group" aria-label="Nível">
+        <button class="btn sm" type="button" data-level="facil">Fácil</button>
+        <button class="btn sm" type="button" data-level="medio">Médio</button>
+        <button class="btn sm" type="button" data-level="dificil">Difícil</button>
+        <button class="btn sm" type="button" data-level="gigante">Gigante</button>
+      </div>
+      <div class="levels">
+        <button class="btn sm" type="button" id="btnReset">Reiniciar</button>
+        <button class="btn sm primary" type="button" id="btnNew">Novo mapa</button>
+      </div>
+    </div>
+    <div class="fig">
+      <svg id="map" viewBox="0 0 600 600" aria-label="Mapa da cidade">
+        <g id="decor"></g>
+        <g id="roads"></g>
+        <g id="houses"></g>
+        <g id="fx"></g>
+        <g id="sprite" class="notrans">
+          <g class="mimi">
+            <ellipse class="sh" cx="0" cy="24" rx="18" ry="5"/>
+            <circle cx="-13" cy="-15" r="7.5" fill="#f2bd86"/><circle cx="-13" cy="-15" r="4" fill="#ffb3c8"/>
+            <circle cx="13" cy="-15" r="7.5" fill="#f2bd86"/><circle cx="13" cy="-15" r="4" fill="#ffb3c8"/>
+            <ellipse cx="0" cy="3" rx="21" ry="19" fill="#f2bd86" stroke="#d99a63" stroke-width="1.5"/>
+            <ellipse cx="0" cy="10" rx="13" ry="11" fill="#fff4e6"/>
+            <circle cx="-7.5" cy="-1" r="2.8" fill="#3a2530"/><circle cx="7.5" cy="-1" r="2.8" fill="#3a2530"/>
+            <circle cx="-6.6" cy="-2" r="1" fill="#fff"/><circle cx="8.4" cy="-2" r="1" fill="#fff"/>
+            <ellipse cx="-13" cy="5" rx="4" ry="2.5" fill="#ff9dbb" opacity=".8"/><ellipse cx="13" cy="5" rx="4" ry="2.5" fill="#ff9dbb" opacity=".8"/>
+            <path d="M-2 4 Q0 6 2 4" stroke="#3a2530" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+            <g transform="translate(9,-19) scale(.75)" class="mbow"><path d="M0 0C-4-6-11-6-11 0s7 6 11 0zM0 0c4-6 11-6 11 0s-7 6-11 0z"/><circle r="3"/></g>
+            <g transform="translate(14,8) rotate(-10)">
+              <rect x="0" y="0" width="17" height="12" rx="2" fill="#fff" stroke="#ff6fa6" stroke-width="1.5"/>
+              <path d="M0.8 1 L8.5 7 L16.2 1" fill="none" stroke="#ff6fa6" stroke-width="1.5"/>
+              <path d="M8.5 7.5c-1-1.2-3-.4-2 1l2 1.6 2-1.6c1-1.4-1-2.2-2-1z" fill="#ff6fa6"/>
+            </g>
+          </g>
+        </g>
+      </svg>
+    </div>
+    <div class="bar tools">
+      <div class="levels">
+        <button class="btn" type="button" id="btnHint">Dica</button>
+        <button class="btn" type="button" id="btnBack" hidden>↩ Voltar (backtrack)</button>
+      </div>
+      <div class="levels">
+        <div class="palette" id="palette" hidden></div>
+        <button class="btn primary" type="button" id="btnVerify" hidden>Verificar bairros</button>
+        <button class="btn" type="button" id="btnSolve">Ver resolução</button>
+      </div>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="card story">
+      <h2 id="mTitle"></h2>
+      <p id="mStory"></p>
+      <ul id="mRules"></ul>
+    </div>
+    <div class="card msg info" id="msg" aria-live="polite"></div>
+    <div class="card ds" id="ds"></div>
+    <div class="card cola">
+      <h3 class="tip-title">Dica pra prova</h3>
+      <div id="cola"></div>
+    </div>
+  </aside>
+</main>
+
+<section class="band about" id="sobre">
+  <h2>Sobre o trabalho</h2>
+  <p class="lead">A Grafolândia é um jogo educativo para web, feito em HTML, CSS e JavaScript puro, para estudar algoritmos em grafos de um jeito visual. A cidade é o grafo: cada <b>casa é um vértice</b>, cada <b>rua é uma aresta</b> e as ruas de mão única são <b>arestas dirigidas</b>. A carteirinha Mimi percorre a cidade entregando cartinhas, e quem joga decide o próximo passo de cada algoritmo.</p>
+  <div class="about-grid">
+    <div class="acard">
+      <h3>O que dá pra treinar</h3>
+      <ul>
+        <li><b>BFS:</b> visita por camadas usando fila, com a distância de cada vértice até a origem.</li>
+        <li><b>DFS com backtrack:</b> busca em profundidade com pilha, tempos de descoberta/término e arestas de retorno.</li>
+        <li><b>Componentes fortemente conexas:</b> identificar os “bairros” e ver o Kosaraju passo a passo.</li>
+      </ul>
+    </div>
+    <div class="acard">
+      <h3>Como funciona</h3>
+      <ul>
+        <li>Cada mapa é gerado aleatoriamente em 4 níveis: de 7 a 24 vértices.</li>
+        <li>O jogo roda o algoritmo de verdade por trás e confere cada clique; empates são resolvidos pela ordem alfabética.</li>
+        <li>Quando há erro, aparece a explicação do porquê (estado da fila, da pilha, setas que faltam ou caminhos que existem).</li>
+        <li>Corações, estrelas e medalhas incentivam a praticar sem errar; “Ver resolução” mostra o algoritmo animado.</li>
+      </ul>
+    </div>
+    <div class="acard">
+      <h3>Como foi feito</h3>
+      <ul>
+        <li><b>HTML:</b> estrutura da página e o mapa em SVG.</li>
+        <li><b>CSS:</b> dois temas (rosa e lilás), layout responsivo e animações.</li>
+        <li><b>JavaScript:</b> geração dos grafos, BFS, DFS, Tarjan e Kosaraju, sem nenhuma biblioteca externa.</li>
+        <li>Complexidade de todos os algoritmos usados: <code>O(V + E)</code> com lista de adjacência.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <h2>Medalhas</h2>
+  <div class="badges" id="badges"></div>
+</section>
+
+<div class="modal" id="modal" hidden>
+  <div class="box" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <h2 id="modalTitle"></h2>
+    <div class="mstars" id="modalStars"></div>
+    <div id="modalBody"></div>
+    <div class="levels" id="modalActions"></div>
+  </div>
+</div>
+<div id="confetti" aria-hidden="true"></div>
+
+<script src="script.js"></script>
+</body>
+</html>
