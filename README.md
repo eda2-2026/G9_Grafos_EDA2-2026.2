@@ -1,4 +1,4 @@
-# GX_Grafos_EDA2-2026.2
+# G9_Grafos_EDA2-2026.2
 
 # Grafolândia
 
