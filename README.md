@@ -34,9 +34,16 @@ Para que exista uma única resposta certa, os empates são sempre resolvidos pel
 
 ## Imagens
 
+### Tenala inicial
 <img alt="Tela inicial da Grafolândia" src="imagens/tela-inicial.png" />
+
+### Modo BFS com a fila e os níveis
 <img alt="Modo BFS com a fila e os níveis" src="imagens/bfs.png" />
+
+### Modo DFS com backtrack no tema lilás
 <img alt="Modo DFS com backtrack no tema lilás" src="imagens/dfs-backtrack.png" />
+
+### Componentes fortemente conexas resolvidas pelo Kosaraju
 <img alt="Componentes fortemente conexas resolvidas pelo Kosaraju" src="imagens/fortemente-conexos.png" />
 
 ## Link da apresentação
