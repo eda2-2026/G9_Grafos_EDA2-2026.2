@@ -234,5 +234,97 @@ const BFS = {
       <p class="muted">Na prova: a BFS acha o caminho com menos arestas de A até cada vértice. As ruas rosinhas formam a árvore BFS.</p>`;
   }
 };
+/* ---------- DFS + backtrack ---------- */
+const DFS = {
+  title: 'Exploradora · DFS com backtrack',
+  story: 'A Mimi vai o mais longe possível por uma rua. Quando chega numa casa sem vizinho novo, ela faz o backtrack: volta para a casa de onde veio. Clique na próxima casa, ou em “↩ Voltar” (ou na casa anterior) quando for hora de voltar.',
+  rules: ['Começa na casa A.', 'Empate? Vizinho de menor letra primeiro.', 'Sem vizinho novo → backtrack para o pai.', 'Os números são d/f: tempo de descoberta / término.'],
+  cola: `<ul><li>Usa <b>pilha</b> (recursão); o backtrack acontece quando não sobra vizinho novo.</li><li>Anote d/f com cuidado: o tempo sobe tanto ao descobrir quanto ao terminar.</li></ul>`,
+  intro: 'A Mimi está em A. Clique na próxima casa da DFS!',
+  start() {
+    const g = S.g, n = g.nodes.length;
+    const d = Array(n).fill(0), f = Array(n).fill(0), parent = Array(n).fill(-1), ev = [];
+    let t = 1; d[0] = 1;
+    const visit = u => {
+      for (const v of g.nb[u]) if (!d[v]) {
+        parent[v] = u; d[v] = ++t; ev.push({ t: 'go', from: u, to: v, time: d[v] });
+        visit(v);
+        f[v] = ++t; ev.push({ t: 'back', from: v, to: u, time: f[v] });
+      }
+    };
+    visit(0); f[0] = ++t;
+    return { ev, d, f, parent, i: 0 };
+  },
+  view() {
+    const G = S.game, n = S.g.nodes.length;
+    const d = Array(n).fill(0), f = Array(n).fill(0); d[0] = 1;
+    const stack = [0], backed = new Set(); let backs = 0;
+    for (let j = 0; j < G.i; j++) {
+      const e = G.ev[j];
+      if (e.t === 'go') { d[e.to] = e.time; stack.push(e.to); }
+      else { f[e.from] = e.time; stack.pop(); backs++; backed.add(e.from); }
+    }
+    const fin = G.i === G.ev.length;
+    if (fin) { f[0] = G.f[0]; stack.pop(); }
+    return { d, f, stack, backs, backed, fin, cur: fin ? 0 : stack.at(-1) };
+  },
+  isDone() { return S.game.i === S.game.ev.length; },
+  house(id) {
+    const { d, f, stack, cur, fin } = this.view(), c = [];
+    if (d[id]) c.push('visited');
+    if (f[id]) c.push('done');
+    if (stack.includes(id)) c.push('onstack');
+    if (id === cur && !fin) c.push('current');
+    return { cls: c.join(' '), info: d[id] ? `${d[id]}/${f[id] || '·'}` : '' };
+  },
+  edge(e) {
+    const G = S.game, { d, stack, backed, fin } = this.view();
+    let child = -1;
+    if (G.parent[e.v] === e.u) child = e.v; else if (G.parent[e.u] === e.v) child = e.u;
+    if (child >= 0 && d[child]) return backed.has(child) ? 'e-tree e-backed' : (stack.includes(child) ? 'e-tree e-path' : 'e-tree');
+    return fin ? 'e-ret' : '';
+  },
+  sprite() { return this.view().cur; },
+  explain() {
+    const G = S.game, g = S.g, e = G.ev[G.i], { d, cur } = this.view();
+    if (e.t === 'go') return `Você está em ${L(cur)}. Vizinhos ainda não visitados (alfabético): ${Ls(g.nb[cur].filter(x => !d[x]))}. Vá para <b>${L(e.to)}</b>.`;
+    return `Todos os vizinhos de ${L(cur)} (${Ls(g.nb[cur])}) já foram visitados → ${L(cur)} termina e a Mimi faz o backtrack para <b>${L(e.to)}</b>.`;
+  },
+  step() { const G = S.game, e = G.ev[G.i]; G.i++; return e.to; },
+  okMove(e) {
+    this.step();
+    if (e.t === 'go') correct(e.to, friendLine(e.to));
+    else correct(e.to, `↩ Backtrack de ${L(e.from)} para ${L(e.to)}. ${L(e.from)} terminou no tempo ${e.time}.`, '↩');
+  },
+  onHouse(id) {
+    const G = S.game, e = G.ev[G.i], { d } = this.view();
+    if (id === e.to) return this.okMove(e);
+    if (e.t === 'back') return wrong(id, 'Hora do backtrack! ' + this.explain());
+    if (id === G.parent[this.view().cur]) return wrong(id, 'Ainda não é hora de voltar! ' + this.explain());
+    if (d[id]) return wrong(id, `${L(id)} já foi visitada. ` + this.explain());
+    wrong(id, `${L(id)} não é a próxima. ` + this.explain());
+  },
+  onBack() {
+    const e = S.game.ev[S.game.i];
+    if (e.t === 'back') this.okMove(e);
+    else wrong(this.view().cur, 'Ainda não dá pra voltar: ' + this.explain());
+  },
+  panel() {
+    const { stack, backs, d, fin } = this.view(), n = S.g.nodes.length;
+    const disc = [...Array(n).keys()].filter(v => d[v]).sort((a, b) => d[a] - d[b]);
+    return `<h3>Pilha (recursão) — topo à direita</h3><div class="chips">${fin ? '<span class="empty">vazia: a DFS terminou ✨</span>' : stack.map((v, i) => chip(v, i === stack.length - 1 ? 'front' : '')).join('')}</div>
+      <p class="muted">Backtracks feitos: <b>${backs}</b> de ${n - 1}</p>
+      <h3>Ordem de descoberta</h3><div class="chips seq">${disc.map(v => chip(v)).join('')}</div>`;
+  },
+  summary() {
+    const G = S.game, n = S.g.nodes.length, ids = [...Array(n).keys()];
+    const byD = ids.slice().sort((a, b) => G.d[a] - G.d[b]), byF = ids.slice().sort((a, b) => G.f[a] - G.f[b]);
+    const rets = S.g.edges.filter(e => G.parent[e.v] !== e.u && G.parent[e.u] !== e.v);
+    return `<p><b>Ordem de descoberta:</b> ${byD.map(L).join(' → ')}</p>
+      <p><b>Ordem de término:</b> ${byF.map(L).join(' → ')}</p>
+      <div class="tscroll"><table class="mini"><tr><th>v</th>${byD.map(v => `<td><b>${L(v)}</b></td>`).join('')}</tr><tr><th>d/f</th>${byD.map(v => `<td>${G.d[v]}/${G.f[v]}</td>`).join('')}</tr></table></div>
+      <p><b>Backtracks:</b> ${n - 1} · <b>Arestas de retorno</b> (tracejadas): ${rets.length ? rets.map(e => L(e.u) + '–' + L(e.v)).join(', ') : 'nenhuma, o grafo é uma árvore'}</p>`;
+  }
+};
 
 }
