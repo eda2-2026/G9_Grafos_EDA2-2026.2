@@ -437,4 +437,197 @@ const SCC = {
 const MODES = { bfs: BFS, dfs: DFS, scc: SCC };
 const M = () => MODES[S.mode];
 
+/* =========================================================
+   Desenho
+   ========================================================= */
+const svg = $('#map'), sprite = $('#sprite');
+
+function decorSvg(g) {
+  const flower = (dx, dy) => `<g transform="translate(${dx},${dy})">${[0, 72, 144, 216, 288].map(a => `<circle class="petal" cx="${(6 * Math.cos(a * Math.PI / 180)).toFixed(1)}" cy="${(6 * Math.sin(a * Math.PI / 180)).toFixed(1)}" r="5"/>`).join('')}<circle class="center" r="3.5"/></g>`;
+  return g.decor.map(o => {
+    let inner = '';
+    if (o.t === 'tree') inner = `<rect class="trunk" x="-5" y="6" width="10" height="24" rx="4"/><circle class="leaf" cx="0" cy="-6" r="23"/><circle class="leaf2" cx="-16" cy="7" r="14"/><circle class="leaf2" cx="16" cy="7" r="14"/><circle class="dot" cx="-7" cy="-13" r="3"/><circle class="dot" cx="9" cy="-3" r="3"/><circle class="dot" cx="-2" cy="7" r="2.5"/>`;
+    else if (o.t === 'flowers') inner = flower(-18, 4) + flower(14, -8) + flower(6, 18);
+    else inner = `<path class="bow" d="M0 0C-8-12-24-12-24 0s16 12 24 0zM0 0c8-12 24-12 24 0s-16 12-24 0z"/><circle class="bow" r="6"/><path class="spark" d="M30 -26l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/><path class="spark" d="M-32 20l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>`;
+    return `<g class="dec" transform="translate(${o.x},${o.y}) scale(${o.s.toFixed(2)})">${inner}</g>`;
+  }).join('');
+}
+
+function setupSvg() {
+  const g = S.g;
+  svg.setAttribute('viewBox', `0 0 ${2 * PAD + (g.cols - 1) * GAP} ${2 * PAD + (g.rows - 1) * GAP}`);
+  $('#decor').innerHTML = decorSvg(g);
+  $('#fx').innerHTML = '';
+  sprite.classList.add('notrans');
+  placeSprite();
+  requestAnimationFrame(() => requestAnimationFrame(() => sprite.classList.remove('notrans')));
+}
+
+function placeSprite() {
+  const v = M().sprite();
+  const nd = S.g.nodes[v ?? 0];
+  sprite.style.transform = `translate(${nd.x - 54}px, ${nd.y + 14}px)`;
+}
+
+function pillSvg(t) {
+  const w = Math.max(30, t.length * 7.2 + 14);
+  return `<g class="pill" transform="translate(${22},-50)"><rect x="0" y="-11" width="${w.toFixed(0)}" height="22" rx="11"/><text x="${(w / 2).toFixed(1)}" y="4.5">${t}</text></g>`;
+}
+
+function renderMap() {
+  const g = S.g, m = M(), G = S.game;
+  $('#roads').innerHTML = g.edges.map(e => {
+    let a = g.nodes[e.u], b = g.nodes[e.v];
+    if (G.transposed) [a, b] = [b, a];
+    let arrow = '';
+    if (g.directed) {
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+      arrow = `<polygon class="arrow" points="-11,-10 12,0 -11,10" transform="translate(${mx},${my}) rotate(${ang.toFixed(1)})"/>`;
+    }
+    return `<g class="${m.edge(e)}"><line class="road" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/><line class="road-mid" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/><line class="hl" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>${arrow}</g>`;
+  }).join('');
+  $('#houses').innerHTML = g.nodes.map(nd => {
+    const h = m.house(nd.id);
+    const fill = h.fill ? ` style="fill:${h.fill}"` : '';
+    return `<g class="house ${h.cls || ''}${nd.id === 0 ? ' mimi-home' : ''}" data-id="${nd.id}" transform="translate(${nd.x},${nd.y})" role="button" tabindex="0" aria-label="Casa ${nd.label}, ${nd.name}">
+      <g class="hin">
+        <circle class="halo" cx="0" cy="-4" r="56"/>
+        <ellipse class="shade" cx="0" cy="36" rx="40" ry="7"/>
+        <path class="roof" d="M-40 -12 L0 -44 L40 -12 Z"/>
+        <rect class="body" x="-33" y="-14" width="66" height="48" rx="12"${fill}/>
+        <text class="face" x="0" y="21">${nd.emoji}</text>
+        <circle class="badge" cx="0" cy="-26" r="13.5"/>
+        <text class="lbl" x="0" y="-20.5">${nd.label}</text>
+        <text class="name" x="0" y="55">${nd.name}</text>
+        ${h.info ? pillSvg(h.info) : ''}
+      </g></g>`;
+  }).join('');
+  placeSprite();
+}
+
+function renderHud() {
+  $('#hearts').innerHTML = [0, 1, 2].map(i => `<svg class="ic heart ${i < S.hearts ? '' : 'lost'}"><use href="#i-heart"/></svg>`).join('');
+  $('#stars').textContent = store.stars;
+}
+
+function renderSide() {
+  const m = M(), Lv = LEVELS[S.level];
+  $('#mTitle').textContent = m.title;
+  $('#mStory').textContent = m.story;
+  $('#mRules').innerHTML = m.rules.map(r => `<li>${r}</li>`).join('') + `<li>Mapa ${Lv.name}: ${S.g.nodes.length} casas e ${S.g.edges.length} ruas.</li>`;
+  $('#ds').innerHTML = m.panel();
+  $('#cola').innerHTML = m.cola;
+}
+
+function renderBadges() {
+  $('#badges').innerHTML = BADGES.map(b => `<div class="badge ${store.badges.includes(b.id) ? 'got' : ''}"><svg><use href="#i-bow"/></svg><div><b>${b.name}</b><span>${b.desc}</span></div></div>`).join('');
+}
+
+function renderControls() {
+  document.querySelectorAll('.modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === S.mode));
+  document.querySelectorAll('[data-level]').forEach(b => b.setAttribute('aria-pressed', b.dataset.level === S.level));
+  $('#btnBack').hidden = S.mode !== 'dfs';
+  $('#palette').hidden = $('#btnVerify').hidden = S.mode !== 'scc';
+  document.querySelectorAll('#palette .sw').forEach(b => b.setAttribute('aria-pressed', +b.dataset.c === S.paintSel));
+  $('#btnSkin').textContent = store.skin === 'rosa' ? 'Modo lilás' : 'Modo rosa';
+}
+
+function renderAll() { renderMap(); renderHud(); renderSide(); renderControls(); }
+
+/* =========================================================
+   Feedback
+   ========================================================= */
+function msg(html, kind = 'info') {
+  const box = $('#msg'), tags = { ok: 'Acertou!', err: 'Opa!', hint: 'Dica', info: 'Mimi diz' };
+  box.className = 'card msg ' + kind;
+  box.innerHTML = `<span class="tag">${tags[kind]}</span><div>${html}</div>`;
+}
+
+function fx(id, ch = '💖') {
+  if (id == null) return;
+  const nd = S.g.nodes[id];
+  const el = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+  el.setAttribute('x', nd.x); el.setAttribute('y', nd.y - 50);
+  el.setAttribute('class', 'pop'); el.textContent = ch;
+  $('#fx').appendChild(el);
+  setTimeout(() => el.remove(), 1100);
+}
+
+function correct(id, html, ch) {
+  renderAll(); fx(id, ch || pick(['💖','💌','✨','🎀']));
+  msg(html, 'ok');
+  if (M().isDone()) { S.busy = true; setTimeout(finish, 650); }
+}
+
+function wrong(id, html) {
+  S.mistakes++; S.hearts = Math.max(0, S.hearts - 1);
+  renderAll(); msg(html, 'err');
+  const h = $(`.house[data-id="${id}"]`);
+  if (h) h.classList.add('shake');
+  if (S.hearts <= 0) {
+    S.over = true;
+    setTimeout(() => showModal({
+      title: 'Acabaram os coraçõezinhos', stars: -1,
+      body: `<p>${html}</p><p class="muted">Errar aqui é ótimo: é melhor que errar na prova! Tente de novo no mesmo mapa ou veja a resolução passo a passo.</p>`,
+      actions: [{ label: 'Tentar de novo', primary: true, fn: resetGame }, { label: 'Ver resolução', fn: solve }, { label: 'Novo mapa', fn: newMap }]
+    }), 500);
+  }
+}
+
+function award(id, list) { if (!store.badges.includes(id)) { store.badges.push(id); list.push(BADGES.find(b => b.id === id).name); } }
+
+function finish() {
+  if (S.over && !S.auto) return;
+  S.over = true; S.busy = false;
+  const stars = S.auto ? 0 : Math.max(1, 3 - S.mistakes), got = [];
+  store.stars += stars;
+  if (!S.auto) {
+    award('first', got);
+    if (S.level === 'gigante') award('giant', got);
+    if (S.mistakes === 0 && (S.level === 'dificil' || S.level === 'gigante')) award(S.mode, got);
+    confetti();
+  }
+  save(); renderAll(); renderBadges();
+  const nextIdx = LEVEL_ORDER.indexOf(S.level) + 1;
+  const actions = [{ label: 'Novo mapa', primary: true, fn: newMap }];
+  if (nextIdx < LEVEL_ORDER.length) actions.push({ label: `Ir para ${LEVELS[LEVEL_ORDER[nextIdx]].name}`, fn: () => { S.level = LEVEL_ORDER[nextIdx]; newMap(); } });
+  actions.push({ label: 'Olhar o mapa', fn: () => {} });
+  showModal({
+    title: S.auto ? 'Resolução completa' : pick(['Entregas feitas!', 'Que orgulho!', 'Mandou muito bem!']),
+    stars: S.auto ? -1 : stars,
+    body: M().summary() + (got.length ? `<p><b>Nova medalha:</b> ${got.join(', ')} 🎀</p>` : '') + (S.auto ? '<p class="muted">Resoluções automáticas não dão estrelas. Tente um mapa novo sozinha!</p>' : ''),
+    actions
+  });
+}
+
+function showModal({ title, stars, body, actions }) {
+  $('#modalTitle').textContent = title;
+  $('#modalStars').innerHTML = stars < 0 ? '' : [0, 1, 2].map(i => `<svg class="${i < stars ? 'on' : ''}"><use href="#i-star"/></svg>`).join('');
+  $('#modalBody').innerHTML = body;
+  const box = $('#modalActions'); box.innerHTML = '';
+  actions.forEach(a => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn' + (a.primary ? ' primary' : ''); b.textContent = a.label;
+    b.onclick = () => { closeModal(); a.fn(); };
+    box.appendChild(b);
+  });
+  $('#modal').hidden = false;
+  box.querySelector('button')?.focus();
+}
+function closeModal() { $('#modal').hidden = true; }
+
+function confetti() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const box = $('#confetti');
+  for (let i = 0; i < 50; i++) {
+    const c = document.createElement('i');
+    c.style.left = Math.random() * 100 + 'vw';
+    c.style.background = pick(PALETTE);
+    c.style.animationDelay = Math.random() * .6 + 's';
+    c.style.animationDuration = 1.8 + Math.random() * 1.4 + 's';
+    box.appendChild(c);
+  }
+  setTimeout(() => { box.innerHTML = ''; }, 3600);
+}
+
 }
