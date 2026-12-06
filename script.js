@@ -31,7 +31,7 @@ const BADGES = [
   { id: 'dfs',   name: 'Mestra do Backtrack', desc: 'DFS no Difícil ou Gigante sem errar' },
   { id: 'scc',   name: 'Prefeita dos Bairros', desc: 'Fortemente conexos no Difícil ou Gigante sem errar' },
   { id: 'giant', name: 'Cidade Gigante', desc: 'Complete um mapa Gigante' }
-]
+];
 
 /* ---------- armazenamento ---------- */
 const store = { stars: 0, badges: [], skin: 'rosa' };
@@ -165,5 +165,74 @@ function genGraph(mode, Lv) {
   }
   return best;
 }
+/* =========================================================
+   Modos de jogo
+   ========================================================= */
+const friendLine = v => { const d = S.g.nodes[v]; return v === 0 ? 'A Mimi passou em casa pra pegar mais cartinhas.' : `${d.emoji} <b>${d.name}</b>: “${pick(THANKS)}”`; };
+
+/* ---------- BFS ---------- */
+const BFS = {
+  title: 'Entregas por vizinhança · BFS',
+  story: 'A Mimi sai de casa (A) e entrega cartinhas primeiro para quem mora na rua ao lado, depois para os vizinhos dos vizinhos, camada por camada. Clique nas casas na ordem em que a BFS visita.',
+  rules: ['Começa sempre na casa A, a da Mimi.', 'Empate? Vizinhos em ordem alfabética.', 'Fila: quem entrou primeiro sai primeiro.', 'O número “nível” é a distância (em ruas) até A.'],
+  cola: `<ul><li>Usa <b>fila</b>: marque o vértice como visitado quando ele <b>entra</b> na fila.</li><li>Dá o menor número de arestas até cada vértice. Custo <code>O(V + E)</code>.</li></ul>`,
+  intro: 'A fila começa só com A. Clique na primeira casa que a Mimi visita! 💌',
+  start() {
+    const g = S.g, n = g.nodes.length;
+    const order = [0], parent = Array(n).fill(-1), dist = Array(n).fill(-1);
+    dist[0] = 0; const q = [0];
+    while (q.length) { const u = q.shift(); for (const v of g.nb[u]) if (dist[v] < 0) { dist[v] = dist[u] + 1; parent[v] = u; order.push(v); q.push(v); } }
+    return { order, parent, dist, k: 1 };
+  },
+  view() {
+    const G = S.game, fin = G.k === G.order.length;
+    const disc = new Set(G.order.slice(0, G.k));
+    let cur = null, queue = [0];
+    if (G.k > 1) { cur = G.parent[G.order[G.k - 1]]; queue = G.order.slice(G.order.indexOf(cur) + 1, G.k); }
+    if (fin) { cur = null; queue = []; }
+    return { disc, cur, queue, fin };
+  },
+  isDone() { return S.game.k === S.game.order.length; },
+  house(id) {
+    const G = S.game, { disc, cur, queue } = this.view(), c = [];
+    if (disc.has(id)) c.push('visited');
+    if (queue.includes(id)) c.push('inq');
+    if (id === cur) c.push('current');
+    return { cls: c.join(' '), info: disc.has(id) ? 'nível ' + G.dist[id] : '' };
+  },
+  edge(e) {
+    const G = S.game, { disc } = this.view();
+    return ((G.parent[e.v] === e.u && disc.has(e.v)) || (G.parent[e.u] === e.v && disc.has(e.u))) ? 'e-tree' : '';
+  },
+  sprite() { const v = this.view(); return v.fin ? S.game.order.at(-1) : (v.cur ?? 0); },
+  explain() {
+    const G = S.game, g = S.g, v = G.order[G.k], p = G.parent[v], { disc, cur } = this.view();
+    const novos = x => g.nb[x].filter(y => !disc.has(y));
+    if (cur === null) return `A fila tem só A. A sai da fila e a Mimi descobre os vizinhos dela em ordem alfabética: ${Ls(novos(0))}. Próxima: <b>${L(v)}</b>.`;
+    if (p === cur) return `${L(cur)} está na frente da fila. Vizinhos de ${L(cur)} ainda não visitados (alfabético): ${Ls(novos(cur))}. Próxima: <b>${L(v)}</b>.`;
+    const skipped = G.order.slice(G.order.indexOf(cur) + 1, G.order.indexOf(p));
+    return `${L(cur)} não tem mais vizinhos novos. ${skipped.length ? `${Ls(skipped)} ${skipped.length > 1 ? 'saem' : 'sai'} da fila sem vizinhos novos. ` : ''}Agora ${L(p)} sai da fila; vizinhos novos: ${Ls(novos(p))}. Próxima: <b>${L(v)}</b>.`;
+  },
+  step() { const G = S.game, v = G.order[G.k]; G.k++; return v; },
+  onHouse(id) {
+    const G = S.game;
+    if (G.order.slice(0, G.k).includes(id)) return msg(`${L(id)} já recebeu cartinha! Na BFS cada casa entra na fila uma vez só.`, 'info');
+    if (id === G.order[G.k]) { this.step(); correct(id, friendLine(id)); }
+    else wrong(id, `Ainda não é a vez de ${L(id)}. ` + this.explain());
+  },
+  panel() {
+    const G = S.game, { cur, queue, fin } = this.view();
+    return `<h3>Fila (FIFO) — frente à esquerda</h3><div class="chips">${fin ? '<span class="empty">vazia: todo mundo visitado ✨</span>' : queue.map((v, i) => chip(v, i === 0 ? 'front' : '')).join('')}</div>
+      <p class="muted">Processando agora: <b>${cur === null ? (fin ? '—' : 'A vai sair da fila') : L(cur)}</b></p>
+      <h3>Ordem de visita</h3><div class="chips seq">${G.order.slice(0, G.k).map(v => chip(v, '', `<small>${G.dist[v]}</small>`)).join('')}</div>`;
+  },
+  summary() {
+    const G = S.game, by = {};
+    G.order.forEach(v => (by[G.dist[v]] ??= []).push(L(v)));
+    return `<p><b>Ordem BFS:</b> ${G.order.map(L).join(' → ')}</p>
+      <p><b>Camadas (distância até A):</b></p><ul>${Object.entries(by).map(([k, vs]) => `<li>Nível ${k}: ${vs.join(', ')}</li>`).join('')}</ul>
+      <p class="muted">Na prova: a BFS acha o caminho com menos arestas de A até cada vértice. As ruas rosinhas formam a árvore BFS.</p>`;
+  }
+};
 
 }
