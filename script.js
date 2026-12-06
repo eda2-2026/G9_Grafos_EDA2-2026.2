@@ -326,5 +326,115 @@ const DFS = {
       <p><b>Backtracks:</b> ${n - 1} · <b>Arestas de retorno</b> (tracejadas): ${rets.length ? rets.map(e => L(e.u) + '–' + L(e.v)).join(', ') : 'nenhuma, o grafo é uma árvore'}</p>`;
   }
 };
+/* ---------- Componentes fortemente conexas ---------- */
+const SCC = {
+  title: 'Bairros da amizade · Fortemente conexos',
+  story: 'Um bairro é um grupo onde todo mundo consegue ir até a casa de todo mundo e voltar, só pelas ruas de mão única. Pinte cada bairro de uma cor e clique em Verificar.',
+  rules: ['Escolha uma cor e clique nas casas de um mesmo bairro.', 'Use uma cor diferente para cada bairro (o número da cor não importa).', 'Casas sozinhas podem ficar sem cor ou com uma cor só delas.', 'Clicar de novo com a mesma cor apaga.'],
+  cola: `<ul><li>Bairro = todo mundo vai e volta de todo mundo.</li><li>Kosaraju: DFS anotando término → inverte as setas → DFS do maior término pro menor.</li></ul>`,
+  intro: 'Escolha uma cor e pinte as casas de cada bairro. Depois clique em Verificar bairros.',
+  start() {
+    const comps = sccs(S.g), compOf = [];
+    comps.forEach((c, i) => c.forEach(v => compOf[v] = i));
+    const n = S.g.nodes.length;
+    return { comps, compOf, paint: Array(n).fill(-1), info: Array(n).fill(''), transposed: false, log: [], cursor: 0 };
+  },
+  isDone() { return false; },
+  house(id) {
+    const G = S.game, p = G.paint[id];
+    return { cls: p >= 0 ? 'painted' : '', info: G.info[id], fill: p >= 0 ? PALETTE[p % PALETTE.length] : '' };
+  },
+  edge() { return ''; },
+  sprite() { return S.game.cursor; },
+  explain() {
+    const G = S.game;
+    for (const comp of G.comps) {
+      if (comp.length < 2) continue;
+      const c0 = G.paint[comp[0]];
+      const ok = c0 >= 0 && comp.every(v => G.paint[v] === c0) && G.paint.filter(x => x === c0).length === comp.length;
+      if (!ok) return `Olhe para a casa ${L(comp[0])}: ela consegue ir e voltar de ${Ls(comp.slice(1))}. Esse é um bairro!`;
+    }
+    return 'Os bairros com mais de uma casa já estão certinhos. Clique em Verificar bairros!';
+  },
+  onHouse(id) {
+    const G = S.game;
+    G.paint[id] = S.paintSel < 0 ? -1 : (G.paint[id] === S.paintSel ? -1 : S.paintSel);
+    G.cursor = id; renderAll();
+  },
+  verify() {
+    if (S.busy || S.over) return;
+    const g = S.g, G = S.game, groups = {};
+    G.paint.forEach((c, v) => { if (c >= 0) (groups[c] ??= []).push(v); });
+    for (const c in groups) {
+      const vs = groups[c];
+      for (let i = 1; i < vs.length; i++) if (G.compOf[vs[i]] !== G.compOf[vs[0]]) {
+        const a = vs[0], b = vs[i], ab = path(g, a, b), ba = path(g, b, a);
+        let why;
+        if (!ab) why = `não existe caminho de ${L(a)} até ${L(b)}`;
+        else if (!ba) why = `dá pra ir de ${L(a)} até ${L(b)} (${ab.map(L).join('→')}), só que não tem como voltar de ${L(b)} até ${L(a)}`;
+        else why = `eles não deveriam se separar`;
+        return wrong(b, `${L(a)} e ${L(b)} estão com a mesma cor, mas ${why}. Então não são do mesmo bairro.`);
+      }
+    }
+    for (const comp of G.comps) {
+      if (comp.length < 2) continue;
+      const c0 = G.paint[comp[0]];
+      for (const v of comp) {
+        if (c0 >= 0 && G.paint[v] === c0) continue;
+        const a = comp[0], b = v === a ? comp[1] : v;
+        return wrong(b, `${L(a)} e ${L(b)} se alcançam: ${path(g, a, b).map(L).join('→')} e ${path(g, b, a).map(L).join('→')}. Eles têm que ficar no mesmo bairro, com a mesma cor.`);
+      }
+    }
+    msg('Todos os bairros certinhos! 🎀', 'ok');
+    finish();
+  },
+  async solve(run) {
+    const g = S.g, G = S.game, n = g.nodes.length, sp = n > 14 ? 330 : 480;
+    G.paint.fill(-1); G.info.fill(''); G.log = [];
+    const say = t => { G.log.push(t); renderAll(); };
+    const wait = async ms => { await sleep(ms); return run === S.run; };
+    say('<b>Passo 1:</b> DFS no grafo original (letras em ordem alfabética), anotando d/f.');
+    const vis = Array(n).fill(false), fin = [], steps = [], d = [], f = []; let t = 0;
+    const dfs1 = u => { vis[u] = true; d[u] = ++t; steps.push([u, `${d[u]}/·`]); for (const v of g.out[u]) if (!vis[v]) dfs1(v); f[u] = ++t; fin.push(u); steps.push([u, `${d[u]}/${f[u]}`]); };
+    for (let u = 0; u < n; u++) if (!vis[u]) dfs1(u);
+    for (const [u, txt] of steps) { G.info[u] = txt; G.cursor = u; renderAll(); if (!await wait(sp)) return false; }
+    say(`Ordem de término: ${fin.map(L).join(' → ')}`);
+    if (!await wait(900)) return false;
+    G.transposed = true;
+    say('<b>Passo 2:</b> inverter todas as setas (grafo transposto Gᵀ).');
+    if (!await wait(1500)) return false;
+    say('<b>Passo 3:</b> DFS em Gᵀ começando pelo maior término. Cada árvore vira um bairro.');
+    vis.fill(false); let color = 0;
+    for (const r of fin.slice().reverse()) {
+      if (vis[r]) continue;
+      const comp = [], st = [r]; vis[r] = true;
+      while (st.length) { const u = st.pop(); comp.push(u); for (const v of g.inn[u]) if (!vis[v]) { vis[v] = true; st.push(v); } }
+      comp.sort((a, b) => a - b);
+      const c = comp.length > 1 ? color++ : -1;
+      for (const u of comp) { G.paint[u] = c; G.info[u] = c < 0 ? 'sozinha' : 'bairro ' + (c + 1); G.cursor = u; renderAll(); if (!await wait(sp)) return false; }
+      say(`Raiz ${L(r)} (f=${f[r]}) → { ${Ls(comp)} }${comp.length === 1 ? ' sozinha' : ''}`);
+    }
+    G.transposed = false;
+    say('Setas de volta ao normal. Pronto! 🎀');
+    return true;
+  },
+  panel() {
+    const G = S.game;
+    if (G.log.length) return `<h3>Kosaraju passo a passo</h3><ol class="log">${G.log.map(t => `<li>${t}</li>`).join('')}</ol>`;
+    const groups = {};
+    G.paint.forEach((c, v) => { if (c >= 0) (groups[c] ??= []).push(v); });
+    const keys = Object.keys(groups);
+    return `<h3>Bairros que você pintou</h3>${keys.length ? keys.map(c => `<div class="chips" style="margin:4px 0"><span class="sw" style="width:26px;height:26px;background:${PALETTE[c]}"></span>${groups[c].map(v => chip(v)).join('')}</div>`).join('') : '<p class="empty">nenhum ainda</p>'}
+      <p class="muted">Dica de prova: casa sem nenhuma seta saindo (ou sem nenhuma chegando) sempre fica sozinha.</p>`;
+  },
+  summary() {
+    const G = S.game, big = G.comps.filter(c => c.length > 1), solo = G.comps.filter(c => c.length === 1).flat().sort((a, b) => a - b);
+    return `<p><b>Componentes fortemente conexas:</b></p><ul>${big.map(c => `<li>{ ${Ls(c)} }</li>`).join('')}${solo.length ? `<li>Sozinhas: ${Ls(solo)}</li>` : ''}</ul>
+      <p class="muted">Total de ${G.comps.length} CFCs. Contraindo cada uma num ponto só, sobra um DAG.</p>`;
+  }
+};
+
+const MODES = { bfs: BFS, dfs: DFS, scc: SCC };
+const M = () => MODES[S.mode];
 
 }
