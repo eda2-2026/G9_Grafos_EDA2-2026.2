@@ -629,5 +629,72 @@ function confetti() {
   }
   setTimeout(() => { box.innerHTML = ''; }, 3600);
 }
+/* =========================================================
+   Fluxo
+   ========================================================= */
+function newMap() {
+  S.g = genGraph(S.mode, LEVELS[S.level]);
+  resetGame();
+}
 
+function resetGame() {
+  S.run++; closeModal();
+  S.game = M().start();
+  S.hearts = 3; S.mistakes = 0; S.auto = false; S.busy = false; S.over = false;
+  setupSvg(); renderAll(); renderBadges();
+  msg(M().intro, 'info');
+}
+
+async function solve() {
+  if (S.busy) return;
+  closeModal();
+  const run = ++S.run, m = M();
+  S.over = false; S.auto = true; S.busy = true;
+  if (m.solve) {
+    const ok = await m.solve(run);
+    if (!ok || run !== S.run) return;
+  } else {
+    if (S.mode === 'bfs' || S.mode === 'dfs') {
+      if (m.isDone()) { S.busy = false; return finish(); }
+    }
+    while (!m.isDone()) {
+      const id = m.step(); renderAll(); fx(id, '✨');
+      if (S.mode !== 'scc') msg('Resolvendo… ' + (S.mode === 'dfs' && S.game.ev[S.game.i - 1].t === 'back' ? `↩ backtrack para ${L(id)}` : `visitando ${L(id)}`), 'hint');
+      await sleep(S.g.nodes.length > 14 ? 380 : 560);
+      if (run !== S.run) return;
+    }
+  }
+  S.busy = false;
+  msg('Resolução completa! Confira o resumo e depois tente um mapa novo sozinha.', 'hint');
+  finish();
+}
+
+/* ---------- eventos ---------- */
+document.querySelectorAll('.modes button').forEach(b => b.addEventListener('click', () => { S.mode = b.dataset.mode; newMap(); }));
+document.querySelectorAll('[data-level]').forEach(b => b.addEventListener('click', () => { S.level = b.dataset.level; newMap(); }));
+$('#btnNew').addEventListener('click', newMap);
+$('#btnReset').addEventListener('click', () => { if (S.g) resetGame(); });
+$('#btnHint').addEventListener('click', () => { if (!S.over && !S.busy) msg(M().explain(), 'hint'); });
+$('#btnSolve').addEventListener('click', solve);
+$('#btnBack').addEventListener('click', () => { if (!S.busy && !S.over && S.mode === 'dfs') DFS.onBack(); });
+$('#btnVerify').addEventListener('click', () => SCC.verify());
+$('#btnSkin').addEventListener('click', () => {
+  store.skin = store.skin === 'rosa' ? 'lilas' : 'rosa';
+  document.body.dataset.skin = store.skin; save(); renderControls();
+});
+const houseAct = e => {
+  const h = e.target.closest('.house');
+  if (!h || S.busy || S.over) return;
+  M().onHouse(+h.dataset.id);
+};
+$('#houses').addEventListener('click', houseAct);
+$('#houses').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); houseAct(e); } });
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+$('#palette').innerHTML = PALETTE.map((c, i) => `<button type="button" class="sw" data-c="${i}" style="background:${c}" aria-label="Cor ${i + 1}">${i + 1}</button>`).join('') + '<button type="button" class="sw erase" data-c="-1" aria-label="Borracha">apaga</button>';
+$('#palette').addEventListener('click', e => { const b = e.target.closest('.sw'); if (!b) return; S.paintSel = +b.dataset.c; renderControls(); });
+
+document.body.dataset.skin = store.skin;
+newMap();
 }
