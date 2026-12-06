@@ -32,4 +32,16 @@ const BADGES = [
   { id: 'scc',   name: 'Prefeita dos Bairros', desc: 'Fortemente conexos no Difícil ou Gigante sem errar' },
   { id: 'giant', name: 'Cidade Gigante', desc: 'Complete um mapa Gigante' }
 ]
+
+/* ---------- armazenamento ---------- */
+const store = { stars: 0, badges: [], skin: 'rosa' };
+try { Object.assign(store, JSON.parse(localStorage.getItem('grafolandia-v1') || '{}')); } catch (e) {}
+const save = () => { try { localStorage.setItem('grafolandia-v1', JSON.stringify(store)); } catch (e) {} };
+
+const S = { mode: 'bfs', level: 'facil', g: null, game: null, hearts: 3, mistakes: 0,
+  auto: false, busy: false, over: false, run: 0, paintSel: 0, strict: false };
+
+const L = v => S.g.nodes[v].label;
+const Ls = vs => vs.map(L).join(', ');
+const chip = (v, cls = '', extra = '') => `<span class="chip ${cls}">${L(v)}${extra}</span>`;
 }
