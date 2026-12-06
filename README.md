@@ -46,9 +46,6 @@ Para que exista uma única resposta certa, os empates são sempre resolvidos pel
 ### Componentes fortemente conexas resolvidas pelo Kosaraju
 <img alt="Componentes fortemente conexas resolvidas pelo Kosaraju" src="imagens/fortemente-conexos.png" />
 
-## Link da apresentação
-
----
 
 ## Estrutura do Repositório
 
@@ -62,9 +59,9 @@ GX_Grafos_EDA2-2026.2/
 └── README.md        # Documentação oficial do projeto
 ```
 
-## Como Executar
+## Como Acessar
 
-
+https://eda2-2026.github.io/G9_Grafos_EDA2-2026.2/
 
 ## Video
 
