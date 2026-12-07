@@ -66,8 +66,8 @@ https://eda2-2026.github.io/G9_Grafos_EDA2-2026.2/
 ## Video
 
 <div align="center">
-  <a href="LINK_DO_VIDEO">
-    <img src="https://img.youtube.com/vi/ID_DO_VIDEO/hqdefault.jpg" width="50%" alt="Vídeo no YouTube">
+  <a href="https://youtu.be/f337UNIHhAQ">
+    <img src="https://img.youtube.com/vi/f337UNIHhAQ/hqdefault.jpg" width="50%" alt="Vídeo no YouTube">
   </a>
 </div>
 
